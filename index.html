@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal de la Org</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f1420; color: #e6e9f0; max-width: 800px; margin: 0 auto; padding: 16px; }
+    li { background: #1a2233; padding: 10px 14px; margin-bottom: 8px; border-radius: 6px; }
+    ul { list-style: none; padding: 0; }
+  </style>
+</head>
+<body>
+  <h1>Portal de la Org</h1>
+  <h2>Tienda: items</h2><ul id="offers"><li>Cargando…</li></ul>
+  <h2>Tienda: servicios</h2><ul id="services"><li>Cargando…</li></ul>
+  <h2>Inventario</h2><ul id="inventory"><li>Cargando…</li></ul>
+  <h2>Próximos eventos</h2><ul id="events"><li>Cargando…</li></ul>
+
+  <script src="api.js"></script>
+  <script>
+    // textContent evita que un texto cargado por un usuario se ejecute como HTML.
+    function fill(id, lines) {
+      const list = document.getElementById(id);
+      list.replaceChildren(...(lines.length ? lines : ['Sin datos']).map(text => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
+    }
+    async function section(id, load, format) {
+      try { fill(id, format(await load())); }
+      catch (err) { fill(id, ['No se pudo cargar: ' + err.message]); }
+    }
+    const price = x => [
+      x.price_points !== '' ? x.price_points + ' pts (miembros)' : null,
+      x.price_auec !== '' ? x.price_auec + ' aUEC (externos)' : null,
+    ].filter(Boolean).join(' / ');
+
+    section('offers', api.getOffers, d => d.map(x => `${x.title} · ${price(x)}`));
+    section('services', api.getServices, d => d.map(x => `${x.title} (${x.provider}) · ${price(x)}`));
+    section('inventory', api.getInventory, d => d.map(x => `${x.item_name} · ${x.category} · stock: ${x.stock}`));
+    section('events', api.getEvents, d => d
+      .filter(x => new Date(x.ends_at || x.starts_at) >= new Date())
+      .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+      .map(x => `${new Date(x.starts_at).toLocaleString('es-AR')} · ${x.title} · ${x.location}`));
+  </script>
+</body>
+</html>
