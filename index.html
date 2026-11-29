@@ -8,10 +8,27 @@
     body { font-family: system-ui, sans-serif; background: #0f1420; color: #e6e9f0; max-width: 800px; margin: 0 auto; padding: 16px; }
     li { background: #1a2233; padding: 10px 14px; margin-bottom: 8px; border-radius: 6px; }
     ul { list-style: none; padding: 0; }
+    form { background: #1a2233; padding: 14px; border-radius: 6px; }
+    label { display: block; margin-bottom: 10px; }
+    input, select, textarea, button { font: inherit; padding: 8px; }
+    input:not([type=checkbox]), select, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
   </style>
 </head>
 <body>
   <h1>Portal de la Org</h1>
+  <h2>Publicar item</h2>
+  <form id="post-form">
+    <label>Nombre del item
+      <select name="catalog_item_id" required><option value="">Cargando…</option></select></label>
+    <label>Descripción <textarea name="description" maxlength="500" rows="3" required></textarea></label>
+    <label>Precio en AKP (AzKz Points) <input name="price_points" type="number" min="1" step="1"></label>
+    <label>Precio en aUEC <input name="price_auec" type="number" min="1" step="1"></label>
+    <label><input name="as_org" type="checkbox"> Publicar como organización (solo oficiales y admins)</label>
+    <label>Tu código de acceso <input name="code" type="password" autocomplete="off" required></label>
+    <button type="submit">Publicar</button>
+    <p id="post-status" role="status"></p>
+  </form>
+
   <h2>Tienda: items</h2><ul id="offers"><li>Cargando…</li></ul>
   <h2>Tienda: servicios</h2><ul id="services"><li>Cargando…</li></ul>
   <h2>Inventario</h2><ul id="inventory"><li>Cargando…</li></ul>
@@ -33,11 +50,44 @@
       catch (err) { fill(id, ['No se pudo cargar: ' + err.message]); }
     }
     const price = x => [
-      x.price_points !== '' ? x.price_points + ' pts (miembros)' : null,
+      x.price_points !== '' ? x.price_points + ' AKP (miembros)' : null,
       x.price_auec !== '' ? x.price_auec + ' aUEC (externos)' : null,
     ].filter(Boolean).join(' / ');
 
-    section('offers', api.getOffers, d => d.map(x => `${x.title} · ${price(x)}`));
+    const loadOffers = () => section('offers', api.getOffers,
+      d => d.map(x => `${x.title} (${x.seller}) · ${x.description} · ${price(x)}`));
+    loadOffers();
+
+    const form = document.getElementById('post-form');
+    const statusText = document.getElementById('post-status');
+
+    api.getCatalog().then(items => {
+      const options = items.map(i => new Option(`${i.item_name} (${i.category})`, i.id));
+      form.elements.catalog_item_id.replaceChildren(new Option('Elegí un item', ''), ...options);
+    }).catch(err => { statusText.textContent = 'No se pudo cargar la lista: ' + err.message; });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      data.as_org = form.elements.as_org.checked;
+      if (!data.price_points && !data.price_auec) {
+        statusText.textContent = 'Cargá al menos un precio.';
+        return;
+      }
+      const button = form.querySelector('button');
+      button.disabled = true;
+      statusText.textContent = 'Publicando…';
+      try {
+        await api.createPost(data);
+        form.reset();
+        statusText.textContent = 'Publicado.';
+        loadOffers();
+      } catch (err) {
+        statusText.textContent = 'No se pudo publicar: ' + err.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     section('services', api.getServices, d => d.map(x => `${x.title} (${x.provider}) · ${price(x)}`));
     section('inventory', api.getInventory, d => d.map(x => `${x.item_name} · ${x.category} · stock: ${x.stock}`));
     section('events', api.getEvents, d => d
