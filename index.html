@@ -1,99 +1,302 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Portal de la Org</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f1420; color: #e6e9f0; max-width: 800px; margin: 0 auto; padding: 16px; }
-    li { background: #1a2233; padding: 10px 14px; margin-bottom: 8px; border-radius: 6px; }
-    ul { list-style: none; padding: 0; }
-    form { background: #1a2233; padding: 14px; border-radius: 6px; }
-    label { display: block; margin-bottom: 10px; }
-    input, select, textarea, button { font: inherit; padding: 8px; }
-    input:not([type=checkbox]), select, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
-  </style>
+  <title>AzKz Portal</title>
+  <link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
-  <h1>Portal de la Org</h1>
-  <h2>Publicar item</h2>
-  <form id="post-form">
-    <label>Nombre del item
-      <select name="catalog_item_id" required><option value="">Cargando…</option></select></label>
-    <label>Descripción <textarea name="description" maxlength="500" rows="3" required></textarea></label>
-    <label>Precio en AKP (AzKz Points) <input name="price_points" type="number" min="1" step="1"></label>
-    <label>Precio en aUEC <input name="price_auec" type="number" min="1" step="1"></label>
-    <label><input name="as_org" type="checkbox"> Publicar como organización (solo oficiales y admins)</label>
-    <label>Tu código de acceso <input name="code" type="password" autocomplete="off" required></label>
-    <button type="submit">Publicar</button>
-    <p id="post-status" role="status"></p>
+<div class="backdrop" aria-hidden="true">
+  <video id="bg-video" muted loop playsinline preload="none" tabindex="-1"></video>
+</div>
+<div class="wrap">
+  <header>
+    <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="nav">☰ Menu</button>
+    <nav class="pills" id="nav">
+      <button data-view="home">Home</button>
+      <button data-view="shop" data-tab="offers" data-section="market">Market</button>
+      <button data-view="shop" data-tab="sell" data-section="org" id="org-nav" data-member hidden>Org Trade</button>
+      <button data-view="events">Events</button>
+      <button data-view="members" data-member hidden>Members</button>
+      <button data-view="shop" data-tab="admin_inventory" data-section="admin" id="admin-nav" hidden>Admin</button>
+    </nav>
+    <div class="account">
+      <div class="notifications-wrap">
+        <button id="bell" type="button" aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications" hidden>
+          <span aria-hidden="true">🔔</span><span id="bell-count" class="badge" hidden></span>
+        </button>
+        <div id="notification-panel" class="card" hidden>
+          <div class="panel-head">
+            <strong>Notifications</strong>
+            <button id="notification-refresh" type="button">Refresh</button>
+          </div>
+          <div id="notification-list" aria-live="polite"></div>
+          <button id="notification-read" type="button" hidden>Mark all as read</button>
+        </div>
+      </div>
+      <div class="account-menu-wrap">
+        <button id="who" type="button" class="user-box" aria-expanded="false" aria-controls="account-menu" hidden></button>
+        <div id="account-menu" class="card" hidden>
+          <button data-view="shop" data-tab="requests" id="requests-menu">Requests</button>
+          <button data-view="shop" data-tab="mine">My listings</button>
+          <button data-view="shop" data-tab="wallet" data-member hidden>Wallet</button>
+        </div>
+      </div>
+      <button id="discord-login" class="discord">Sign in with Discord</button>
+      <button id="code-toggle" type="button">Use access code</button>
+      <form id="login" hidden>
+        <input name="code" type="password" placeholder="Access code" aria-label="Access code" autocomplete="off" required>
+        <button type="submit">Sign in</button>
+      </form>
+      <button id="logout" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <form id="handle-form" class="card" hidden>
+    <h3>One last step</h3>
+    <label>Your exact Star Citizen handle
+      <input name="handle" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_\-]+" autocomplete="off"></label>
+    <p class="muted">Check it carefully. Only an admin can change it later.</p>
+    <button type="submit" class="primary">Save handle</button>
   </form>
 
-  <h2>Tienda: items</h2><ul id="offers"><li>Cargando…</li></ul>
-  <h2>Tienda: servicios</h2><ul id="services"><li>Cargando…</li></ul>
-  <h2>Inventario</h2><ul id="inventory"><li>Cargando…</li></ul>
-  <h2>Próximos eventos</h2><ul id="events"><li>Cargando…</li></ul>
+  <main>
+    <section data-page="home">
+      <div class="hero">
+        <img id="hero-logo" alt="" hidden>
+        <div>
+          <p id="hero-greeting" class="hero-greeting akp" hidden></p>
+          <h1 id="hero-title">AzKz</h1>
+          <p id="hero-tagline" class="muted"></p>
+          <div id="hero-actions" class="hero-actions"></div>
+        </div>
+      </div>
+      <div id="home-summary" class="stats" hidden></div>
+      <div id="home-member" class="home-columns" hidden>
+        <div id="home-missions-box">
+          <div class="section-head"><h2>Missions</h2>
+            <button data-view="shop" data-tab="admin_missions" data-admin hidden>Manage</button></div>
+          <div id="home-missions" class="stack"></div>
+        </div>
+        <div>
+          <div class="section-head"><h2>The Org is buying</h2>
+            <button class="primary" data-view="shop" data-tab="sell">Sell to Org</button></div>
+          <div id="home-buying"></div>
+        </div>
+      </div>
+      <div id="home-about" hidden>
+        <div class="section-head"><h2>About us</h2></div>
+        <p id="about-text" class="description"></p>
+        <div id="about-activities" class="grid"></div>
+      </div>
+      <div class="section-head"><h2>Upcoming events</h2>
+        <span><button data-view="shop" data-tab="admin_events" data-admin hidden>Manage</button>
+          <button data-view="events">All events</button></span></div>
+      <div id="home-events" class="grid"></div>
+      <div id="home-listings-box" hidden>
+        <div class="section-head"><h2>Latest listings</h2><button data-view="shop" data-tab="offers">Open Market</button></div>
+        <div id="home-listings" class="grid"></div>
+      </div>
+    </section>
 
-  <script src="api.js"></script>
-  <script>
-    // textContent evita que un texto cargado por un usuario se ejecute como HTML.
-    function fill(id, lines) {
-      const list = document.getElementById(id);
-      list.replaceChildren(...(lines.length ? lines : ['Sin datos']).map(text => {
-        const li = document.createElement('li');
-        li.textContent = text;
-        return li;
-      }));
-    }
-    async function section(id, load, format) {
-      try { fill(id, format(await load())); }
-      catch (err) { fill(id, ['No se pudo cargar: ' + err.message]); }
-    }
-    const price = x => [
-      x.price_points !== '' ? x.price_points + ' AKP (miembros)' : null,
-      x.price_auec !== '' ? x.price_auec + ' aUEC (externos)' : null,
-    ].filter(Boolean).join(' / ');
+    <section data-page="shop" hidden>
+      <div class="page-title">
+        <h1 id="section-title">Market</h1>
+        <button id="new-listing" class="primary" data-tab="publish" hidden>+ New listing</button>
+      </div>
+      <div class="toolbar">
+        <div class="pills" id="tabs">
+          <button data-tab="offers" data-group="market">Items</button>
+          <button data-tab="services" data-group="market">Services</button>
+          <button data-tab="sell" data-group="org">Sell to Org</button>
+          <button data-tab="inventory" data-group="org">Inventory</button>
+          <button data-tab="review" data-group="org" id="review-tab">Review sales</button>
+          <button data-tab="admin_inventory" data-group="admin">Inventory</button>
+          <button data-tab="admin_items" data-group="admin">Item list</button>
+          <button data-tab="admin_events" data-group="admin">Events</button>
+          <button data-tab="admin_missions" data-group="admin">Missions</button>
+          <button data-tab="admin_requests" data-group="admin">Open requests</button>
+          <button data-tab="admin_log" data-group="admin">Change log</button>
+          <button data-tab="requests" data-group="account" id="requests-tab">Requests</button>
+          <button data-tab="mine" data-group="account">My listings</button>
+          <button data-tab="wallet" data-group="account">Wallet</button>
+        </div>
+        <button id="layout">View as list</button>
+        <input id="search" type="search" placeholder="Search" aria-label="Search">
+      </div>
+      <div id="shop-list" class="grid"></div>
+      <div id="sell-panel" hidden>
+        <form id="sale-form" class="card">
+          <h3>Sell items, ores and gems to the organization</h3>
+          <p class="muted">A Captain or an Executive reviews each sale and assigns the AKP.</p>
+          <p id="sale-empty" hidden>The organization is not buying any items right now.</p>
+          <div id="sale-lines"></div>
+          <button type="button" id="add-line">+ Add item</button>
+          <label>Notes (quality, delivery location, availability)
+            <textarea name="notes" maxlength="500" rows="3"></textarea></label>
+          <button type="submit" class="primary">Submit sale</button>
+        </form>
+        <h2>My sales</h2>
+        <div id="my-sales" class="grid list"></div>
+      </div>
+      <div id="admin_inventory-panel" hidden>
+        <form id="inventory-form" class="card">
+          <h3 id="inventory-title">Add item</h3>
+          <label>Item name <select name="catalog_item_id" required><option value="">Loading…</option></select></label>
+          <p id="inventory-item-info" class="muted"></p>
+          <label>Location <input name="location" maxlength="100"></label>
+          <label><span id="stock-label">Stock</span> <input name="stock" type="number" min="0" step="0.01" required></label>
+          <label>Unit cost in AKP (optional) <input name="unit_cost_points" type="number" min="0" step="1"></label>
+          <label>Notes <textarea name="notes" maxlength="500" rows="2"></textarea></label>
+          <p class="muted">Location, cost and notes are only visible to admins. Items with 0 stock are hidden from members.</p>
+          <button type="submit" class="primary">Save item</button>
+          <button type="button" id="inventory-new">Clear / new item</button>
+        </form>
+        <h2>Vault</h2>
+        <div id="admin-inventory-list" class="grid"></div>
+      </div>
+      <div id="admin_items-panel" hidden>
+        <form id="catalog-form" class="card">
+          <h3 id="catalog-title">Add item to the list</h3>
+          <label>Item name <input name="item_name" maxlength="100" required></label>
+          <label>Category <input name="category" maxlength="50" list="category-options" required></label>
+          <datalist id="category-options"></datalist>
+          <label>Unit <select name="unit"><option value="units">units</option><option value="SCU">SCU</option></select></label>
+          <label>Image (optional) <input name="image_url" maxlength="500" placeholder="img/item-name.webp or https://…"></label>
+          <label class="check"><input type="checkbox" name="active" checked> Available in item selectors</label>
+          <label class="check"><input type="checkbox" name="buying"> The organization is buying this item now</label>
+          <button type="submit" class="primary">Save item</button>
+          <button type="button" id="catalog-new">Clear / new item</button>
+        </form>
+        <h2>Item list</h2>
+        <div class="toolbar">
+          <input id="catalog-search" type="search" placeholder="Search items" aria-label="Search items">
+          <select id="catalog-filter" aria-label="Filter items">
+            <option value="all">All items</option>
+            <option value="buying">Buying now</option>
+            <option value="priority">Priority</option>
+            <option value="not-buying">Not buying</option>
+            <option value="disabled">Disabled</option>
+          </select>
+        </div>
+        <div id="admin-catalog-list" class="grid"></div>
+      </div>
+      <div id="admin_events-panel" hidden>
+        <form id="event-form" class="card">
+          <h3 id="event-form-title">Add event</h3>
+          <label>Title <input name="title" maxlength="100" required></label>
+          <label>Description <textarea name="description" maxlength="1000" rows="3"></textarea></label>
+          <label>Location (in game or Discord channel) <input name="location" maxlength="100"></label>
+          <div class="field-row">
+            <label>Starts <input name="starts_at" type="datetime-local" required></label>
+            <label>Ends (optional) <input name="ends_at" type="datetime-local"></label>
+          </div>
+          <div class="field-row">
+            <label>Who can see it <select name="visibility"><option value="members">Members only</option><option value="public">Everyone, visitors included</option></select></label>
+            <label>Status <select name="status"><option value="scheduled">Scheduled</option><option value="cancelled">Cancelled (hidden)</option></select></label>
+          </div>
+          <p class="muted">Times use this device's time zone. Everyone sees them in their own.</p>
+          <button type="submit" class="primary">Save event</button>
+          <button type="button" id="event-new">Clear / new event</button>
+        </form>
+        <h2>All events</h2>
+        <div id="admin-events-list" class="grid"></div>
+      </div>
+      <div id="admin_missions-panel" hidden>
+        <form id="mission-form" class="card">
+          <h3 id="mission-form-title">Add mission</h3>
+          <label>Title <input name="title" maxlength="100" required placeholder="Example: Weekly ore run"></label>
+          <label>Description <textarea name="description" maxlength="500" rows="2"></textarea></label>
+          <div class="field-row">
+            <label>Starts <input name="starts_at" type="datetime-local" required></label>
+            <label>Ends <input name="ends_at" type="datetime-local" required></label>
+          </div>
+          <div class="quick-range">
+            <button type="button" data-range="week">1 week</button>
+            <button type="button" data-range="month">1 month</button>
+          </div>
+          <p>Requested items</p>
+          <div id="mission-lines"></div>
+          <button type="button" id="mission-add-line">+ Add item</button>
+          <label>Status <select name="status"><option value="active">Active</option><option value="closed">Closed (hidden from members)</option></select></label>
+          <p class="muted">Progress counts approved sales submitted between the start and the end. While the mission runs, its items can be sold even if "buying" is off. AKP are still assigned by whoever reviews each sale.</p>
+          <button type="submit" class="primary">Save mission</button>
+          <button type="button" id="mission-new">Clear / new mission</button>
+        </form>
+        <h2>All missions</h2>
+        <div id="admin-missions-list" class="grid"></div>
+      </div>
+      <div id="admin_requests-panel" hidden>
+        <p class="muted">Pending and accepted requests. Check what happened with both parties before cancelling.</p>
+        <div id="admin-requests-list" class="grid list"></div>
+      </div>
+      <div id="admin_log-panel" hidden>
+        <p class="muted">Last 30 changes made from this panel.</p>
+        <div id="admin-log-list" class="grid list"></div>
+      </div>
+      <div id="requests-panel" hidden>
+        <h2>Received</h2>
+        <div id="received-list" class="grid list"></div>
+        <h2>Sent</h2>
+        <div id="sent-list" class="grid list"></div>
+      </div>
+      <div id="wallet-panel" hidden>
+        <p id="wallet-balance" class="wallet-balance akp"></p>
+        <p id="wallet-detail" class="muted"></p>
+        <form id="transfer-form" class="card">
+          <h3>Send AKP</h3>
+          <label>To <select name="recipient" required><option value="">Loading…</option></select></label>
+          <label>Amount in AKP <input name="amount" type="number" min="1" step="1" required></label>
+          <label>Reason <input name="reason" maxlength="200" required placeholder="Example: sale agreed on Discord"></label>
+          <p class="muted">Transfers are immediate and cannot be undone.</p>
+          <button type="submit" class="primary">Send AKP</button>
+        </form>
+        <h2>History</h2>
+        <div id="wallet-list" class="grid list"></div>
+      </div>
+      <div id="review-list" class="grid list" hidden></div>
+      <form id="post-form" class="card" hidden>
+        <label>Listing type
+          <select name="type"><option value="item">Item</option><option value="service">Service</option></select></label>
+        <label><span id="catalog-label">Item name</span> <select name="catalog_id" required></select></label>
+        <div id="preview" class="preview" aria-live="polite"><p class="muted">Choose an option to see its image</p></div>
+        <label>Description <textarea name="description" maxlength="500" rows="3" required></textarea></label>
+        <label>Price in AKP (AzKz Points) <input name="price_points" type="number" min="1" step="1"></label>
+        <label>Price in aUEC <input name="price_auec" type="number" min="1" step="1"></label>
+        <label id="as-org"><input name="as_org" type="checkbox"> Publish as organization</label>
+        <button type="submit" class="primary">Publish</button>
+      </form>
+    </section>
 
-    const loadOffers = () => section('offers', api.getOffers,
-      d => d.map(x => `${x.title} (${x.seller}) · ${x.description} · ${price(x)}`));
-    loadOffers();
-
-    const form = document.getElementById('post-form');
-    const statusText = document.getElementById('post-status');
-
-    api.getCatalog().then(items => {
-      const options = items.map(i => new Option(`${i.item_name} (${i.category})`, i.id));
-      form.elements.catalog_item_id.replaceChildren(new Option('Elegí un item', ''), ...options);
-    }).catch(err => { statusText.textContent = 'No se pudo cargar la lista: ' + err.message; });
-
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const data = Object.fromEntries(new FormData(form));
-      data.as_org = form.elements.as_org.checked;
-      if (!data.price_points && !data.price_auec) {
-        statusText.textContent = 'Cargá al menos un precio.';
-        return;
-      }
-      const button = form.querySelector('button');
-      button.disabled = true;
-      statusText.textContent = 'Publicando…';
-      try {
-        await api.createPost(data);
-        form.reset();
-        statusText.textContent = 'Publicado.';
-        loadOffers();
-      } catch (err) {
-        statusText.textContent = 'No se pudo publicar: ' + err.message;
-      } finally {
-        button.disabled = false;
-      }
-    });
-    section('services', api.getServices, d => d.map(x => `${x.title} (${x.provider}) · ${price(x)}`));
-    section('inventory', api.getInventory, d => d.map(x => `${x.item_name} · ${x.category} · stock: ${x.stock}`));
-    section('events', api.getEvents, d => d
-      .filter(x => new Date(x.ends_at || x.starts_at) >= new Date())
-      .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-      .map(x => `${new Date(x.starts_at).toLocaleString('es-AR')} · ${x.title} · ${x.location}`));
-  </script>
+    <section data-page="events" hidden><h1>Events</h1><div id="events-list" class="grid list"></div></section>
+    <section data-page="members" hidden>
+      <h1>Members</h1>
+      <p class="muted">Open the RSI profile to check the handle and add the player as a friend.</p>
+      <div id="members-list" class="grid"></div>
+    </section>
+  </main>
+  <footer><a href="https://robertsspaceindustries.com/" target="_blank" rel="noopener noreferrer">Star Citizen official site ↗</a> <button id="motion-toggle">Pause background</button></footer>
+</div>
+<dialog id="detail" aria-label="Listing details">
+  <button id="detail-close">Close</button>
+  <div id="detail-body"></div>
+</dialog>
+<div id="notice" class="notice" hidden>
+  <p id="status" role="status"></p>
+  <button id="notice-close" type="button" aria-label="Dismiss message">✕</button>
+</div>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <h3 id="confirm-title">Please confirm</h3>
+  <p id="confirm-message"></p>
+  <div class="dialog-actions">
+    <button id="confirm-cancel" type="button">Cancel</button>
+    <button id="confirm-ok" type="button" class="primary">Confirm</button>
+  </div>
+</dialog>
+<script src="config.js?v=60"></script>
+<script src="api.js?v=60"></script>
+<script src="org.js?v=60"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>
